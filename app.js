@@ -60,7 +60,7 @@
     save();
     render();
     celebrate(changes[0][0]);
-    // Let the board glow finish before the full-screen view comes up.
+    // Let the ripple finish before the full-screen view comes up.
     if (solved()) winTimer = setTimeout(showWin, 1400);
   }
 
@@ -80,7 +80,7 @@
     document.querySelector('main').inert = false;
   }
 
-  // Glows a row, column or box that was just filled without a repeated digit.
+  // Ripples mint from the placed cell through a row, column or box that was just filled without a repeated digit.
   // It does not tell whether the digits are correct.
   function celebrate(cell) {
     if (!game.values[cell]) return;
@@ -88,9 +88,10 @@
     if (solved()) {
       for (let c = 0; c < 81; c++) lit.set(c, (Math.floor(c / 9) + c % 9) * 0.05);
     } else {
+      const away = c => Math.hypot(Math.floor(c / 9) - Math.floor(cell / 9), c % 9 - cell % 9);
       for (const unit of Sudoku.UNITS) {
         if (!unit.includes(cell) || unit.some(c => !game.values[c])) continue;
-        if (new Set(unit.map(c => game.values[c])).size === 9) unit.forEach(c => lit.set(c, 0));
+        if (new Set(unit.map(c => game.values[c])).size === 9) unit.forEach(c => lit.set(c, away(c) * 0.045));
       }
     }
     for (const [c, delay] of lit) {
@@ -173,6 +174,16 @@
       el.setAttribute('aria-label', `row ${Math.floor(c / 9) + 1} column ${c % 9 + 1}: ${label}${wrong.has(c) ? ', wrong' : ''}`);
       el.setAttribute('aria-selected', c === selected);
     });
+    // A digit is finished when all nine are on the board without clashing. Like the ripple,
+    // this does not compare with the solution. The key still works, to fix a misplaced one.
+    [...$('pad').children].forEach((key, i) => {
+      const d = i + 1;
+      const at = game.values.flatMap((v, c) => v === d ? [c] : []);
+      const done = at.length === 9 && at.every(c => Sudoku.PEERS[c].every(p => game.values[p] !== d));
+      key.classList.toggle('done', done);
+      key.textContent = done ? '✓' : d;
+      key.setAttribute('aria-label', done ? `${d}, all placed` : `${d}`);
+    });
     $('level').textContent = game.level;
     $('notes').setAttribute('aria-pressed', noteMode);
     $('pad').classList.toggle('noting', noteMode);
@@ -217,6 +228,25 @@
     confirmNew.showModal();
   };
   confirmNew.addEventListener('close', () => { if (confirmNew.returnValue) newGame(game.level); });
+
+  // Lets the sheet slide away before the dialog closes; a dialog on its own just vanishes.
+  function dismiss(dialog, value = '') {
+    if (!dialog.open || dialog.classList.contains('closing')) return;
+    dialog.classList.add('closing');
+    setTimeout(() => {
+      dialog.classList.remove('closing');
+      dialog.close(value);
+    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
+  }
+  // Every way out goes through dismiss: a button, Escape, or a tap outside the sheet.
+  for (const dialog of [picker, confirmNew]) {
+    dialog.addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (button) { e.preventDefault(); dismiss(dialog, button.value); }
+      else if (!e.target.closest('.sheet')) dismiss(dialog);
+    });
+    dialog.addEventListener('cancel', e => { e.preventDefault(); dismiss(dialog); });
+  }
 
   const colours = ['#0a7268', '#d94a78', '#e8a0b4', '#7fc8b4', '#f2c14e'];
   for (let k = 0; k < 46; k++) {

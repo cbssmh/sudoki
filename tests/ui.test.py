@@ -75,6 +75,28 @@ try:
         pg.wait_for_timeout(900)
         return n
     assert fill_row(True)==0; assert fill_row(False)>=9
+    # a digit's key shows a tick once all nine are placed, and undo brings the digit back
+    d = next(d for d in range(1,10) if any(h['solution'][c]==d and not h['puzzle'][c] for c in range(81)))
+    missing = [c for c in range(81) if h['solution'][c]==d and not h['puzzle'][c]]
+    key = pg.locator('#pad button').nth(d-1)
+    for c in missing: assert key.inner_text()==str(d); cell(c).tap(); num(d)
+    assert key.inner_text()=='✓' and pg.locator('#pad button.done').count()==1
+    pg.wait_for_timeout(1200); pg.screenshot(path=SHOTS+'/tick.png')
+    for _ in missing: pg.locator('#undo').tap()
+    assert key.inner_text()==str(d) and pg.locator('#pad button.done').count()==0 and st()['values']==h['values']
+    # a tap outside either popup closes it and changes nothing, also after an earlier confirm
+    for button, dialog in (('#level','#picker'), ('#new','#confirm')):
+        pg.locator(button).tap(); pg.wait_for_timeout(400)
+        pg.touchscreen.tap(195, 80); pg.wait_for_timeout(300)
+        assert not pg.locator(dialog).evaluate('d => d.open') and st()['values']==h['values'] and st()['puzzle']==h['puzzle']
+    pg.locator('#new').tap(); pg.wait_for_timeout(400); pg.locator('#confirm p').tap(); assert pg.locator('#confirm').evaluate('d => d.open')
+    # the sheet is still there while it slides away, then the dialog closes
+    pg.locator('#confirm .cancel').tap()
+    assert pg.locator('#confirm').evaluate("d => d.open && d.classList.contains('closing')")
+    pg.wait_for_timeout(400); assert not pg.locator('#confirm').evaluate('d => d.open || d.classList.contains("closing")')
+    pg.locator('#level').click(); pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
+    assert not pg.locator('#picker').evaluate('d => d.open') and st()['values']==h['values']
+    pg.wait_for_timeout(900)
     # solve completely
     for c in range(81):
         if not h['puzzle'][c]: cell(c).tap(); num(h['solution'][c])

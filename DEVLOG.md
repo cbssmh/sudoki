@@ -20,6 +20,7 @@ An ad-free, offline-first sudoku PWA. Live at https://cbssmh.github.io/sudoki/
 | Hosting | GitHub Pages | Static files only, no login or server |
 | Visual design | Lavender → pink and mint → layered depth | Matches the 2.5D artwork of Kiki, the cat |
 | Saved games | One unfinished puzzle per level | Switching level loses nothing; no extra tools or database |
+| Completion feedback | A short mint ripple, then back to white; a tick on a finished digit's key | Visible but restrained, and the selection colours stay readable |
 
 ## Troubleshooting
 
@@ -47,6 +48,11 @@ An ad-free, offline-first sudoku PWA. Live at https://cbssmh.github.io/sudoki/
 - **Fix:** transparent `<dialog>` and `::backdrop`; the dim lives in a child layer with an empty `backdrop-filter`.
 - **Status:** not yet confirmed on an iPhone for this app. The workaround rests on observed behaviour, not on Apple documentation.
 - **References:** [WebKit bug 302272](https://bugs.webkit.org/show_bug.cgi?id=302272), [Ben Frain's write-up](https://benfrain.com/ios26-safari-theme-color-tab-tinting-with-fixed-position-elements/)
+
+### Popups vanished abruptly and only closed from a button
+- **Cause:** the dialog was closed at once, with an animation only on the way in.
+- **Fix:** the sheet slides down before the dialog closes; a tap outside it now closes it too.
+- **Verified:** `tests/ui.test.py`
 
 ## Open items
 
