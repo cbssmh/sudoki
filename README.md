@@ -1,6 +1,6 @@
 # Sudoki
 
-An ad-free sudoku that works offline: open, play, leave. No account, timer or ranking.
+An ad-free sudoku that works offline: open, play, leave. No account, timer or ranking. Each level keeps its own unfinished puzzle.
 
 **Play:** https://cbssmh.github.io/sudoki/
 On iPhone: Safari → Share → Add to Home Screen (keep "Open as Web App" on).

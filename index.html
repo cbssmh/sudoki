@@ -14,7 +14,7 @@
 <body>
 <main>
   <header>
-    <span id="level" class="pill"></span>
+    <button id="level" class="pill"></button>
     <div id="peek" aria-hidden="true">
       <div id="kiki">
         <img src="peek.webp" alt=""><img class="half" src="peek-half.webp" alt=""><img class="shut" src="peek-shut.webp" alt="">
@@ -49,6 +49,13 @@
     <button value="medium">Medium</button>
     <button value="hard">Hard</button>
     <button value="" id="cancel">Cancel</button>
+  </form>
+</dialog>
+<dialog id="confirm">
+  <form method="dialog">
+    <p></p>
+    <button value="yes">New game</button>
+    <button value="" class="cancel">Cancel</button>
   </form>
 </dialog>
 <script src="sudoku.js"></script>

@@ -1,23 +1,42 @@
 (function () {
-  const KEY = 'sudoku-v1';
+  const KEY = 'sudoku-v2';
+  const OLD_KEY = 'sudoku-v1'; // one game only; moved over on first run
   const $ = id => document.getElementById(id);
   let game = null;       // { level, puzzle, solution, values, notes, history }
   let selected = -1;
   let noteMode = false;
   let wrong = new Set(); // filled only by the Check button
 
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(game)); } catch (e) {} };
+  let games = {}; // one saved game per level
+  const save = () => {
+    games[game.level] = game;
+    try { localStorage.setItem(KEY, JSON.stringify({ current: game.level, games })); } catch (e) {}
+  };
+  const valid = g => g && g.values.length === 81 && g.solution.length === 81 && g.notes.length === 81;
   function load() {
     try {
-      const g = JSON.parse(localStorage.getItem(KEY));
-      if (g && g.values.length === 81 && g.solution.length === 81 && g.notes.length === 81) return g;
+      const store = JSON.parse(localStorage.getItem(KEY));
+      if (store && valid(store.games[store.current])) { games = store.games; return games[store.current]; }
+      const old = JSON.parse(localStorage.getItem(OLD_KEY));
+      if (valid(old)) { games = { [old.level]: old }; return old; }
     } catch (e) {}
     return null;
   }
 
+  // Goes to a level: its unfinished game if there is one, otherwise a new one.
+  function pick(level) {
+    const kept = games[level];
+    if (!valid(kept) || kept.values.every((v, c) => v === kept.solution[c])) return newGame(level);
+    open(kept);
+  }
+
   function newGame(level) {
     const { puzzle, solution } = Sudoku.generate(level);
-    game = { level, puzzle, solution, values: puzzle.slice(), notes: Array(81).fill(0), history: [] };
+    open({ level, puzzle, solution, values: puzzle.slice(), notes: Array(81).fill(0), history: [] });
+  }
+
+  function open(next) {
+    game = next;
     selected = -1;
     noteMode = false;
     wrong = new Set();
@@ -189,7 +208,15 @@
   $('check').onclick = check;
 
   const picker = $('picker');
-  $('new').onclick = $('again').onclick = () => { picker.returnValue = ''; picker.showModal(); };
+  $('level').onclick = $('again').onclick = () => { picker.returnValue = ''; picker.showModal(); };
+  const confirmNew = $('confirm');
+  $('new').onclick = () => {
+    const name = game.level[0].toUpperCase() + game.level.slice(1);
+    confirmNew.querySelector('p').textContent = `Start a new ${name} game?`;
+    confirmNew.returnValue = '';
+    confirmNew.showModal();
+  };
+  confirmNew.addEventListener('close', () => { if (confirmNew.returnValue) newGame(game.level); });
 
   const colours = ['#0a7268', '#d94a78', '#e8a0b4', '#7fc8b4', '#f2c14e'];
   for (let k = 0; k < 46; k++) {
@@ -199,11 +226,11 @@
       `background:${colours[k % colours.length]};--turn:${k * 37}deg;animation-delay:${(k % 9) * 0.04}s`;
     $('confetti').appendChild(piece);
   }
-  picker.addEventListener('close', () => { if (picker.returnValue) newGame(picker.returnValue); });
+  picker.addEventListener('close', () => { if (picker.returnValue) pick(picker.returnValue); });
 
   // Physical keyboard, for playing on a computer.
   document.addEventListener('keydown', e => {
-    if (picker.open || e.metaKey || e.ctrlKey) return;
+    if (picker.open || confirmNew.open || e.metaKey || e.ctrlKey) return;
     if (e.key >= '1' && e.key <= '9') input(Number(e.key));
     else if (e.key === 'Backspace' || e.key === 'Delete') erase();
   });

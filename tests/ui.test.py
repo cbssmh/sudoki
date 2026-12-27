@@ -11,7 +11,10 @@ try:
     pg = ctx.new_page(); errors=[]
     pg.on('pageerror', lambda e: errors.append(str(e))); pg.on('console', lambda m: m.type=='error' and errors.append(m.text))
     pg.goto('http://localhost:8765/'); pg.wait_for_selector('.cell')
-    st = lambda: pg.evaluate("JSON.parse(localStorage.getItem('sudoku-v1'))")
+    store = lambda: pg.evaluate("JSON.parse(localStorage.getItem('sudoku-v2'))")
+    st = lambda: (lambda s: s['games'][s['current']])(store())
+    def pick(name):
+        pg.locator('#level').tap(); pg.locator('#picker').get_by_text(name, exact=True).tap(); pg.wait_for_timeout(300)
     cell = lambda c: pg.locator('.cell').nth(c)
     num = lambda d: pg.locator('#pad button').nth(d-1).tap()
     g = st(); assert g['level']=='easy'
@@ -40,9 +43,23 @@ try:
     pg.evaluate("navigator.serviceWorker.ready.then(()=>1)"); pg.wait_for_timeout(1500)
     ctx.set_offline(True); srv.terminate(); srv.wait(); pg.reload(); pg.wait_for_selector('.cell'); assert st()==snap; ctx.set_offline(False)
     print('offline ok')
-    # new game: cancel keeps, level creates
-    pg.locator('#new').tap(); pg.locator('#cancel').tap(); assert st()==snap
-    pg.locator('#new').tap(); pg.screenshot(path=SHOTS+'/picker.png'); pg.get_by_text('Hard', exact=True).tap(); pg.wait_for_function("document.getElementById('level').textContent==='hard'"); h=st(); assert h['level']=='hard' and h['puzzle']!=snap['puzzle']
+    # difficulty: cancel keeps, another level is created, going back resumes
+    pg.locator('#level').tap(); pg.locator('#cancel').tap(); assert st()==snap
+    pg.locator('#level').tap(); pg.screenshot(path=SHOTS+'/picker.png'); pg.locator('#cancel').tap()
+    pick('Hard'); h=st(); assert h['level']=='hard' and h['puzzle']!=snap['puzzle']
+    pick('Easy'); assert st()==snap
+    pick('Hard'); assert st()==h
+    # new game asks first, names the level, and replaces only that level
+    pg.locator('#new').tap(); assert pg.locator('#confirm p').inner_text()=='Start a new Hard game?'
+    pg.locator('#confirm .cancel').tap(); assert st()==h
+    pg.locator('#new').tap(); pg.locator('#confirm button[value=yes]').tap(); pg.wait_for_timeout(500)
+    h=st(); assert h['level']=='hard' and store()['games']['easy']==snap
+    # a game saved by the first version is carried over
+    both=store()
+    pg.evaluate("g => { localStorage.clear(); localStorage.setItem('sudoku-v1', JSON.stringify(g)) }", snap)
+    pg.reload(); pg.wait_for_selector('.cell'); assert pg.locator('#level').inner_text()=='Easy' and pg.locator('.cell.given').count()==40
+    pick('Hard'); assert store()['games']['easy']==snap
+    pg.evaluate("s => localStorage.setItem('sudoku-v2', JSON.stringify(s))", both); pg.reload(); pg.wait_for_selector('.cell'); assert st()==h
     # notes mode restyles the pad
     pg.locator('#notes').tap(); assert pg.locator('#pad.noting').count()==1; pg.wait_for_timeout(300); pg.screenshot(path=SHOTS+'/notes.png'); pg.locator('#notes').tap()
     # a filled row without repeats glows; one with a repeat does not
@@ -70,7 +87,7 @@ try:
     for w,hh in ((320,568),(375,667),(393,659),(393,759),(430,850),(1280,800)):
         pg.set_viewport_size({'width':w,'height':hh}); pg.wait_for_timeout(1000)
         pg.screenshot(path=f'{SHOTS}/w{w}x{hh}.png')
-        pg.locator('#again').tap(); pg.get_by_text('Easy', exact=True).tap(); pg.wait_for_selector('#win', state='hidden'); pg.wait_for_timeout(300)
+        pg.locator('#again').tap(); pg.locator('#picker').get_by_text('Easy', exact=True).tap(); pg.wait_for_selector('#win', state='hidden'); pg.wait_for_timeout(300)
         pg.screenshot(path=f'{SHOTS}/s{w}x{hh}.png')
         r=pg.evaluate('''()=>{const q=s=>document.querySelector(s).getBoundingClientRect();return {sw:document.documentElement.scrollWidth,sh:document.documentElement.scrollHeight,cell:q('.cell').width,key:q('#pad button').height,pill:q('#new').height,
           gap_board_tools:q('#tools').top-q('#frame').bottom,head_vs_new:q('#new').left-q('#kiki').right,head_vs_level:q('#kiki').left-q('#level').right,bottom:q('#pad').bottom,rows:new Set([...document.querySelectorAll('#pad button')].map(b=>Math.round(b.getBoundingClientRect().top))).size}}''')
