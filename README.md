@@ -31,3 +31,5 @@ pip install playwright && playwright install chromium
 python3 tests/ui.test.py    # play through, save and resume, offline, screen sizes
 python3 tests/sw.test.py    # update replaces the old cache; weak network still opens
 ```
+
+Design decisions and troubleshooting are recorded in [DEVLOG.md](DEVLOG.md).

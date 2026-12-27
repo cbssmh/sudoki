@@ -1,0 +1,57 @@
+# Sudoki Development Log
+
+An ad-free, offline-first sudoku PWA. Live at https://cbssmh.github.io/sudoki/
+
+**Stack:** HTML, CSS and vanilla JavaScript. No dependencies, no build step, hosted on GitHub Pages.
+
+## Product principles
+
+- Open it any time, solve without instructions, and just leave.
+- No timer, ranking, account or ads.
+- No features nobody asked for.
+
+## Decisions
+
+| Area | Decision | Why |
+|---|---|---|
+| Platform | Web PWA | Add to Home Screen, no store release |
+| Difficulty | Graded by the solving technique required | Every puzzle has one solution and needs no guessing |
+| Mistakes | Shown only when Check is pressed | Keeps the solving flow uninterrupted |
+| Hosting | GitHub Pages | Static files only, no login or server |
+| Visual design | Lavender → pink and mint → layered depth | Matches the 2.5D artwork of Kiki, the cat |
+| Saved games | One unfinished puzzle per level | Switching level loses nothing; no extra tools or database |
+
+## Troubleshooting
+
+### Blinking looked jarring
+- **Cause:** two frames swapped at a fixed interval.
+- **Fix:** added a half-closed frame and randomised the pause.
+
+### Offline launch could serve old files after an update
+- **Cause:** old caches were never deleted, and `caches.match` searches the oldest cache first.
+- **Fix:** delete old caches on activate and read only from the current one.
+- **Verified:** `tests/sw.test.py`
+
+### Slow to open on a weak signal
+- **Cause:** network-first strategy with no timeout.
+- **Fix:** switched to cache-first.
+- **Trade-off:** an update appears on the next launch, and `CACHE` in `sw.js` must be bumped on every deploy.
+- **Verified:** `tests/sw.test.py`
+
+### The level label looked like a button
+- **Tried:** plain text, which left the corner looking empty.
+- **Fix:** made it a real button that opens the level picker. New game now asks for confirmation and keeps the current level.
+
+### iOS status bar changed colour when a popup closed
+- **Cause:** iOS 26 can take the status bar colour from fixed elements, including a coloured dialog backdrop.
+- **Fix:** transparent `<dialog>` and `::backdrop`; the dim lives in a child layer with an empty `backdrop-filter`.
+- **Status:** not yet confirmed on an iPhone for this app. The workaround rests on observed behaviour, not on Apple documentation.
+- **References:** [WebKit bug 302272](https://bugs.webkit.org/show_bug.cgi?id=302272), [Ben Frain's write-up](https://benfrain.com/ios26-safari-theme-color-tab-tinting-with-fixed-position-elements/)
+
+## Open items
+
+- [ ] Confirm offline launch on an iPhone
+- [ ] Confirm the status bar fix on an iPhone
+- [ ] Validate saved data more thoroughly
+- [ ] Decide whether to say something when the board is full but wrong
+- [ ] Word search, as a separate app
