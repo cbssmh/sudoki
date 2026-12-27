@@ -1,6 +1,6 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  color-scheme: light;
+  color-scheme: light; background: var(--bg); /* the colour the status bar should follow */
   --bg: #ffdbe7; --ink: #0a7268; --text: #3d1f2b; --line: #55998d;
   --peer: #e4f5f0; --same: #bfe8dd; --lift: #8a3a552b; --edge: #b9e2d8;
 }
@@ -100,10 +100,14 @@ header { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-it
 #confetti i { position: absolute; width: 9px; height: 14px; border-radius: 2px; transform: rotate(var(--turn)); animation: fall .7s cubic-bezier(.2, .8, .3, 1) both; }
 @keyframes fall { from { opacity: 0; transform: translateY(-60px) rotate(0deg); } }
 
-dialog { margin: auto auto 0; width: min(100%, 480px); max-width: 100%; border: 0; border-radius: 26px 26px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: #fff; color: var(--text); }
-dialog[open] { animation: up .28s cubic-bezier(.2, .9, .3, 1.1); }
+/* iOS 26 takes the status bar colour from fixed elements, so the full-screen dialog has no colour of its own:
+   the dim is a child layer with an empty backdrop-filter, and ::backdrop stays clear. */
+dialog { position: fixed; inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 0; overflow: hidden; background: transparent; color: var(--text); }
+dialog[open] { display: flex; justify-content: center; align-items: flex-end; }
+dialog::backdrop { background: transparent; }
+.sheet-dim { position: absolute; inset: 0; background: #3d1f2b59; -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
+.sheet { position: relative; width: min(100%, 480px); border-radius: 26px 26px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: #fff; animation: up .28s cubic-bezier(.2, .9, .3, 1.1); }
 @keyframes up { from { transform: translateY(100%); } }
-dialog::backdrop { background: #3d1f2b59; }
 dialog button { display: block; width: 100%; min-height: 52px; margin-bottom: 8px; border-radius: 16px; font-size: 17px; font-weight: 700; background: linear-gradient(#fff, #eefaf6); color: var(--ink); box-shadow: inset 0 1px 0 #fff, 0 4px 0 var(--edge), 0 6px 12px var(--lift); margin-bottom: 12px; }
 dialog p { text-align: center; font-weight: 800; margin-bottom: 14px; }
 dialog #cancel, dialog .cancel { background: none; box-shadow: none; color: var(--text); margin-bottom: 0; }
