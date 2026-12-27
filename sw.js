@@ -1,21 +1,24 @@
-// Offline cache. Network first so an update shows up as soon as it is online.
-const CACHE = 'sudoku-v7';
+// Offline cache. The saved copy is used first, so the app opens at once even on a weak signal.
+// Bump CACHE on every deploy: the new files are downloaded in the background and used from the next open.
+const PREFIX = 'sudoku-';
+const CACHE = PREFIX + 'v8';
 const FILES = ['./', 'index.html', 'style.css', 'sudoku.js', 'app.js', 'manifest.webmanifest',
   'cat.webp', 'cat-glasses.webp', 'peek.webp', 'peek-half.webp', 'peek-shut.webp',
   'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // 'reload' skips the browser's HTTP cache, so old and new files are never mixed.
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(
-    fetch(e.request).then(res => {
-      if (res.ok) {
-        const copy = res.clone();
-        e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy)));
-      }
-      return res;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }))
-  );
+  e.respondWith(caches.open(CACHE)
+    .then(c => c.match(e.request, { ignoreSearch: true }))
+    .then(hit => hit || fetch(e.request)));
 });

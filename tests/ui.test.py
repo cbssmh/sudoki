@@ -1,0 +1,87 @@
+import os, subprocess, sys, tempfile, time
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHOTS = tempfile.mkdtemp()  # screenshots, for looking at by hand
+srv = subprocess.Popen([sys.executable,'-m','http.server','8765','-d',ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1)
+try:
+  with sync_playwright() as p:
+    b = p.chromium.launch()
+    ctx = b.new_context(viewport={'width':390,'height':750}, has_touch=True, is_mobile=True, device_scale_factor=2)
+    pg = ctx.new_page(); errors=[]
+    pg.on('pageerror', lambda e: errors.append(str(e))); pg.on('console', lambda m: m.type=='error' and errors.append(m.text))
+    pg.goto('http://localhost:8765/'); pg.wait_for_selector('.cell')
+    st = lambda: pg.evaluate("JSON.parse(localStorage.getItem('sudoku-v1'))")
+    cell = lambda c: pg.locator('.cell').nth(c)
+    num = lambda d: pg.locator('#pad button').nth(d-1).tap()
+    g = st(); assert g['level']=='easy'
+    PEERS = pg.evaluate("Sudoku.PEERS")
+    a = next(c for c in range(81) if not g['puzzle'][c]); sol=g['solution'][a]
+    peer = next(c for c in PEERS[a] if not g['puzzle'][c])
+    # notes on a peer, then placing the digit removes it, undo restores both
+    pg.locator('#notes').tap(); cell(peer).tap(); num(sol); num(sol%9+1)
+    pg.locator('#notes').tap(); before=st()
+    cell(a).tap(); num(sol); after=st()
+    assert after['values'][a]==sol and not after['notes'][peer] & 1<<(sol-1) and after['notes'][peer]
+    pg.locator('#undo').tap(); u=st(); assert u['values']==before['values'] and u['notes']==before['notes']
+    # wrong value: no marking until Check
+    bad = sol%9+1; cell(a).tap(); num(bad)
+    assert pg.locator('.cell.wrong').count()==0
+    pg.locator('#check').tap(); assert pg.locator('.cell.wrong').count()==1; assert pg.locator('#message').inner_text()=='1 wrong'
+    pg.screenshot(path=SHOTS+'/play.png')
+    pg.locator('#erase').tap(); assert st()['values'][a]==0 and pg.locator('.cell.wrong').count()==0
+    # given is not editable
+    gi = next(c for c in range(81) if g['puzzle'][c]); cell(gi).tap(); num(g['puzzle'][gi]%9+1); pg.locator('#erase').tap(); assert st()['values'][gi]==g['puzzle'][gi]
+    # same-digit highlight
+    d=g['puzzle'][gi]; assert pg.locator('.cell.same').count()==sum(v==d for v in st()['values'])
+    # resume after reload
+    snap=st(); pg.reload(); pg.wait_for_selector('.cell'); assert st()==snap
+    # offline
+    pg.evaluate("navigator.serviceWorker.ready.then(()=>1)"); pg.wait_for_timeout(1500)
+    ctx.set_offline(True); srv.terminate(); srv.wait(); pg.reload(); pg.wait_for_selector('.cell'); assert st()==snap; ctx.set_offline(False)
+    print('offline ok')
+    # new game: cancel keeps, level creates
+    pg.locator('#new').tap(); pg.locator('#cancel').tap(); assert st()==snap
+    pg.locator('#new').tap(); pg.screenshot(path=SHOTS+'/picker.png'); pg.get_by_text('Hard', exact=True).tap(); pg.wait_for_function("document.getElementById('level').textContent==='hard'"); h=st(); assert h['level']=='hard' and h['puzzle']!=snap['puzzle']
+    # notes mode restyles the pad
+    pg.locator('#notes').tap(); assert pg.locator('#pad.noting').count()==1; pg.wait_for_timeout(300); pg.screenshot(path=SHOTS+'/notes.png'); pg.locator('#notes').tap()
+    # a filled row without repeats glows; one with a repeat does not
+    U = pg.evaluate("Sudoku.UNITS")
+    def fill_row(dup):
+        row = max((u for u in U[9:18]), key=lambda u: sum(bool(h['puzzle'][c]) for c in u))
+        empty = [c for c in row if not h['puzzle'][c]]
+        for c in empty[:-1]: cell(c).tap(); num(h['solution'][c])
+        pg.wait_for_timeout(900); last = empty[-1]; cell(last).tap()
+        num(h['solution'][empty[0]] if dup else h['solution'][last])
+        n = pg.locator('.cell.glow').count()
+        for _ in empty: pg.locator('#undo').tap()
+        pg.wait_for_timeout(900)
+        return n
+    assert fill_row(True)==0; assert fill_row(False)>=9
+    # solve completely
+    for c in range(81):
+        if not h['puzzle'][c]: cell(c).tap(); num(h['solution'][c])
+    assert pg.locator('.cell.glow').count()==81; pg.screenshot(path=SHOTS+'/done.png')
+    pg.wait_for_selector('#win', state='visible'); assert pg.locator('#win h1').inner_text()=='purrfect!' and pg.locator('#solvedlevel').inner_text()=='Hard solved'
+    pg.wait_for_timeout(1000); pg.screenshot(path=SHOTS+'/win.png'); done=st()
+    pg.reload(); pg.wait_for_selector('#win', state='visible'); assert st()==done
+    pg.locator('#again').tap(); pg.locator('#cancel').tap(); assert pg.locator('#win').is_visible()
+    # layout: nothing off screen on small and large phones
+    for w,hh in ((320,568),(375,667),(393,659),(393,759),(430,850),(1280,800)):
+        pg.set_viewport_size({'width':w,'height':hh}); pg.wait_for_timeout(1000)
+        pg.screenshot(path=f'{SHOTS}/w{w}x{hh}.png')
+        pg.locator('#again').tap(); pg.get_by_text('Easy', exact=True).tap(); pg.wait_for_selector('#win', state='hidden'); pg.wait_for_timeout(300)
+        pg.screenshot(path=f'{SHOTS}/s{w}x{hh}.png')
+        r=pg.evaluate('''()=>{const q=s=>document.querySelector(s).getBoundingClientRect();return {sw:document.documentElement.scrollWidth,sh:document.documentElement.scrollHeight,cell:q('.cell').width,key:q('#pad button').height,pill:q('#new').height,
+          gap_board_tools:q('#tools').top-q('#frame').bottom,head_vs_new:q('#new').left-q('#kiki').right,head_vs_level:q('#kiki').left-q('#level').right,bottom:q('#pad').bottom,rows:new Set([...document.querySelectorAll('#pad button')].map(b=>Math.round(b.getBoundingClientRect().top))).size}}''')
+        print((w,hh),{k:round(v,1) for k,v in r.items()})
+        assert r['sw']<=w and r['sh']<=hh and r['gap_board_tools']>=0 and r['head_vs_new']>=0 and r['head_vs_level']>=0 and r['bottom']<=hh and r['pill']>=44 and r['rows']==2
+        # solve again so the next size starts from the finished view
+        e=st()
+        for c in range(81):
+            if not e['puzzle'][c]: cell(c).tap(); num(e['solution'][c])
+        pg.wait_for_selector('#win', state='visible')
+    assert not errors, errors
+    print('UI OK')
+finally:
+  srv.terminate()

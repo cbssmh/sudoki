@@ -1,0 +1,33 @@
+# Sudoki
+
+An ad-free sudoku that works offline: open, play, leave. No account, timer or ranking.
+
+**Play:** https://cbssmh.github.io/sudoki/
+On iPhone: Safari → Share → Add to Home Screen (keep "Open as Web App" on).
+
+## Puzzles
+
+Every puzzle has exactly one solution and never needs guessing. Levels are set by the technique required:
+
+| Level | Needs | Givens |
+|---|---|---|
+| Easy | hidden singles | 40 |
+| Medium | naked singles as well | 30 |
+| Hard | locked candidates or pairs | 22–28 |
+
+## Code
+
+Plain HTML, CSS and JavaScript with no dependencies or build step.
+
+- `sudoku.js` — generator and grader
+- `app.js` — game state and screen
+- `sw.js` — offline cache. Bump `CACHE` on every deploy, or installed apps keep the old version.
+
+## Tests
+
+```sh
+node tests/gen.test.js      # 200 puzzles per level, uniqueness checked by a separate solver
+pip install playwright && playwright install chromium
+python3 tests/ui.test.py    # play through, save and resume, offline, screen sizes
+python3 tests/sw.test.py    # update replaces the old cache; weak network still opens
+```
