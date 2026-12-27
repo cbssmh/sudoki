@@ -54,6 +54,16 @@ An ad-free, offline-first sudoku PWA. Live at https://cbssmh.github.io/sudoki/
 - **Fix:** the sheet slides down before the dialog closes; a tap outside it now closes it too.
 - **Verified:** `tests/ui.test.py`
 
+### A popup jumped up for a moment as it opened on iPhone
+- **Cause:** the dialog focused its first button while the sheet was still below the screen, and scrolled itself to show it.
+- **Fix:** `overflow: clip` on the dialog, so it cannot scroll.
+- **Verified:** reproduced in Chromium (`scrollTop` above zero) and checked in `tests/ui.test.py`; not yet confirmed on an iPhone.
+
+### The board could be zoomed and left cut off
+- **Fix:** `touch-action: pan-x pan-y`, a `gesturestart` handler for iOS and `user-scalable=no`.
+- **Trade-off:** the page can no longer be magnified in the app; the iOS system Zoom still works.
+- **Status:** not yet confirmed on an iPhone.
+
 ## Open items
 
 - [ ] Confirm offline launch on an iPhone

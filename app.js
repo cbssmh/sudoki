@@ -281,6 +281,9 @@
     }
   })();
 
+  // iOS can ignore the viewport setting; this stops its own pinch gesture as well.
+  document.addEventListener('gesturestart', e => e.preventDefault());
+
   game = load();
   if (game) { render(); if (solved()) showWin(); } else newGame('easy');
 

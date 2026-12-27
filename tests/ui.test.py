@@ -18,6 +18,8 @@ try:
     cell = lambda c: pg.locator('.cell').nth(c)
     num = lambda d: pg.locator('#pad button').nth(d-1).tap()
     g = st(); assert g['level']=='easy'
+    assert pg.evaluate("getComputedStyle(document.documentElement).touchAction") == 'pan-x pan-y'
+    assert pg.evaluate("!document.dispatchEvent(new Event('gesturestart', {cancelable: true}))")
     PEERS = pg.evaluate("Sudoku.PEERS")
     a = next(c for c in range(81) if not g['puzzle'][c]); sol=g['solution'][a]
     peer = next(c for c in PEERS[a] if not g['puzzle'][c])
@@ -90,6 +92,11 @@ try:
         pg.touchscreen.tap(195, 80); pg.wait_for_timeout(300)
         assert not pg.locator(dialog).evaluate('d => d.open') and st()['values']==h['values'] and st()['puzzle']==h['puzzle']
     pg.locator('#new').tap(); pg.wait_for_timeout(400); pg.locator('#confirm p').tap(); assert pg.locator('#confirm').evaluate('d => d.open')
+    # focusing a button must not scroll the dialog while the sheet is still sliding in
+    for button, dialog in (('level','picker'), ('new','confirm')):
+        assert pg.evaluate("([b,d]) => { document.getElementById(b).click(); return document.getElementById(d).scrollTop }", [button, dialog]) == 0
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
+    pg.locator('#new').tap(); pg.wait_for_timeout(400)
     # the sheet is still there while it slides away, then the dialog closes
     pg.locator('#confirm .cancel').tap()
     assert pg.locator('#confirm').evaluate("d => d.open && d.classList.contains('closing')")
