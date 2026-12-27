@@ -1,0 +1,232 @@
+(function () {
+  const KEY = 'sudoku-v1';
+  const $ = id => document.getElementById(id);
+  let game = null;       // { level, puzzle, solution, values, notes, history }
+  let selected = -1;
+  let noteMode = false;
+  let wrong = new Set(); // filled only by the Check button
+
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(game)); } catch (e) {} };
+  function load() {
+    try {
+      const g = JSON.parse(localStorage.getItem(KEY));
+      if (g && g.values.length === 81 && g.solution.length === 81 && g.notes.length === 81) return g;
+    } catch (e) {}
+    return null;
+  }
+
+  function newGame(level) {
+    const { puzzle, solution } = Sudoku.generate(level);
+    game = { level, puzzle, solution, values: puzzle.slice(), notes: Array(81).fill(0), history: [] };
+    selected = -1;
+    noteMode = false;
+    wrong = new Set();
+    cells.forEach(el => el.classList.remove('glow'));
+    hideWin();
+    save();
+    render();
+  }
+
+  const solved = () => game.values.every((v, c) => v === game.solution[c]);
+
+  // Applies changes [cell, value, noteMask] as one undoable step.
+  function apply(changes) {
+    const before = changes.map(([c]) => [c, game.values[c], game.notes[c]]);
+    for (const [c, v, n] of changes) {
+      game.values[c] = v;
+      game.notes[c] = n;
+      wrong.delete(c);
+    }
+    game.history.push(before);
+    save();
+    render();
+    celebrate(changes[0][0]);
+    // Let the board glow finish before the full-screen view comes up.
+    if (solved()) winTimer = setTimeout(showWin, 1400);
+  }
+
+  // Kiki's looks for the finished screen; one is picked at random each time.
+  const heroes = ['cat.webp', 'cat-glasses.webp'];
+  let winTimer = 0;
+  function showWin() {
+    $('solvedlevel').textContent = game.level[0].toUpperCase() + game.level.slice(1) + ' solved';
+    document.querySelector('.hero').src = heroes[Math.floor(Math.random() * heroes.length)];
+    $('win').hidden = false;
+    document.querySelector('main').inert = true;
+    $('again').focus({ preventScroll: true });
+  }
+  function hideWin() {
+    clearTimeout(winTimer);
+    $('win').hidden = true;
+    document.querySelector('main').inert = false;
+  }
+
+  // Glows a row, column or box that was just filled without a repeated digit.
+  // It does not tell whether the digits are correct.
+  function celebrate(cell) {
+    if (!game.values[cell]) return;
+    const lit = new Map(); // cell -> delay in seconds
+    if (solved()) {
+      for (let c = 0; c < 81; c++) lit.set(c, (Math.floor(c / 9) + c % 9) * 0.05);
+    } else {
+      for (const unit of Sudoku.UNITS) {
+        if (!unit.includes(cell) || unit.some(c => !game.values[c])) continue;
+        if (new Set(unit.map(c => game.values[c])).size === 9) unit.forEach(c => lit.set(c, 0));
+      }
+    }
+    for (const [c, delay] of lit) {
+      const el = cells[c];
+      el.classList.remove('glow');
+      void el.offsetWidth; // restart the animation
+      el.style.setProperty('--delay', delay + 's');
+      el.classList.add('glow');
+    }
+  }
+
+  const editable = () => selected >= 0 && !game.puzzle[selected] && !solved();
+
+  function input(d) {
+    if (!editable()) return;
+    const c = selected, bit = 1 << (d - 1);
+    if (noteMode) {
+      if (!game.values[c]) apply([[c, 0, game.notes[c] ^ bit]]);
+      return;
+    }
+    if (game.values[c] === d) return;
+    const changes = [[c, d, 0]];
+    for (const p of Sudoku.PEERS[c]) {
+      if (game.notes[p] & bit) changes.push([p, game.values[p], game.notes[p] & ~bit]);
+    }
+    apply(changes);
+  }
+
+  function erase() {
+    if (editable() && (game.values[selected] || game.notes[selected])) apply([[selected, 0, 0]]);
+  }
+
+  function undo() {
+    if (solved()) return;
+    const step = game.history.pop();
+    if (!step) return;
+    for (const [c, v, n] of step) {
+      game.values[c] = v;
+      game.notes[c] = n;
+      wrong.delete(c);
+    }
+    save();
+    render();
+  }
+
+  function check() {
+    wrong = new Set();
+    game.values.forEach((v, c) => { if (v && v !== game.solution[c]) wrong.add(c); });
+    render(wrong.size ? `${wrong.size} wrong` : 'No mistakes so far');
+  }
+
+  function render(note) {
+    const focus = selected >= 0 ? game.values[selected] : 0;
+    cells.forEach((el, c) => {
+      const v = game.values[c];
+      el.classList.toggle('given', !!game.puzzle[c]);
+      el.classList.toggle('peer', selected >= 0 && Sudoku.PEERS[selected].includes(c));
+      el.classList.toggle('same', !!focus && v === focus);
+      el.classList.toggle('selected', c === selected);
+      el.classList.toggle('wrong', wrong.has(c));
+      let label = v ? String(v) : 'empty';
+      if (v || !game.notes[c]) {
+        el.textContent = v || '';
+      } else {
+        const box = document.createElement('span');
+        box.className = 'notes';
+        const marks = [];
+        for (let d = 1; d <= 9; d++) {
+          const s = document.createElement('span');
+          if (game.notes[c] & (1 << (d - 1))) {
+            s.textContent = d;
+            marks.push(d);
+            if (d === focus) s.className = 'hit';
+          }
+          box.appendChild(s);
+        }
+        el.replaceChildren(box);
+        label = 'notes ' + marks.join(' ');
+      }
+      el.setAttribute('aria-label', `row ${Math.floor(c / 9) + 1} column ${c % 9 + 1}: ${label}${wrong.has(c) ? ', wrong' : ''}`);
+      el.setAttribute('aria-selected', c === selected);
+    });
+    $('level').textContent = game.level;
+    $('notes').setAttribute('aria-pressed', noteMode);
+    $('pad').classList.toggle('noting', noteMode);
+    $('message').textContent = note || '';
+  }
+
+  const cells = [...Array(81)].map((_, c) => {
+    const b = document.createElement('button');
+    b.className = 'cell';
+    b.setAttribute('role', 'gridcell');
+    b.onanimationend = () => b.classList.remove('glow');
+    b.onclick = () => { selected = c; render(); };
+    // Tracks 4 and 8 are the gaps between the nine boxes.
+    const r = Math.floor(c / 9), k = c % 9;
+    b.style.gridRow = r + 1 + Math.floor(r / 3);
+    b.style.gridColumn = k + 1 + Math.floor(k / 3);
+    if (r % 3 === 0) b.classList.add('top');
+    if (r % 3 === 2) b.classList.add('bottom');
+    if (k % 3 === 0) b.classList.add('first');
+    if (k % 3 === 2) b.classList.add('last');
+    $('board').appendChild(b);
+    return b;
+  });
+  for (let d = 1; d <= 9; d++) {
+    const b = document.createElement('button');
+    b.textContent = d;
+    b.onclick = () => input(d);
+    $('pad').appendChild(b);
+  }
+  $('notes').onclick = () => { noteMode = !noteMode; render(); };
+  $('erase').onclick = erase;
+  $('undo').onclick = undo;
+  $('check').onclick = check;
+
+  const picker = $('picker');
+  $('new').onclick = $('again').onclick = () => { picker.returnValue = ''; picker.showModal(); };
+
+  const colours = ['#0a7268', '#d94a78', '#e8a0b4', '#7fc8b4', '#f2c14e'];
+  for (let k = 0; k < 46; k++) {
+    const piece = document.createElement('i');
+    const angle = k / 46 * 2 * Math.PI, far = 26 + (k * 47) % 28;
+    piece.style.cssText = `left:${50 + Math.cos(angle) * far}%;top:${44 + Math.sin(angle) * far}%;` +
+      `background:${colours[k % colours.length]};--turn:${k * 37}deg;animation-delay:${(k % 9) * 0.04}s`;
+    $('confetti').appendChild(piece);
+  }
+  picker.addEventListener('close', () => { if (picker.returnValue) newGame(picker.returnValue); });
+
+  // Physical keyboard, for playing on a computer.
+  document.addEventListener('keydown', e => {
+    if (picker.open || e.metaKey || e.ctrlKey) return;
+    if (e.key >= '1' && e.key <= '9') input(Number(e.key));
+    else if (e.key === 'Backspace' || e.key === 'Delete') erase();
+  });
+
+  // Blink: half, closed, half, open. The pause differs each time so it does not feel mechanical.
+  const kiki = $('kiki');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  (async function blink() {
+    for (;;) {
+      await wait(2800 + Math.random() * 4200);
+      if (still.matches || document.hidden) continue;
+      for (const [eyes, ms] of [['half', 70], ['shut', 110], ['half', 90]]) {
+        kiki.dataset.eyes = eyes;
+        await wait(ms);
+      }
+      delete kiki.dataset.eyes;
+    }
+  })();
+
+  game = load();
+  if (game) { render(); if (solved()) showWin(); } else newGame('easy');
+
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

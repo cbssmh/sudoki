@@ -1,0 +1,109 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  color-scheme: light;
+  --bg: #ffdbe7; --ink: #0a7268; --text: #3d1f2b; --line: #55998d;
+  --peer: #e4f5f0; --same: #bfe8dd; --lift: #8a3a552b; --edge: #b9e2d8;
+}
+[hidden] { display: none !important; }
+body {
+  font-family: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--text);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+/* One screen, no scrolling: the board takes whatever height the rest leaves. */
+main {
+  width: min(100%, 480px); margin: 0 auto; padding: 8px 12px 10px; display: flex; flex-direction: column;
+  height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height: 520px;
+}
+button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; transition: transform .18s cubic-bezier(.3, 1.6, .5, 1), background-color .2s, color .2s; }
+button:not(.cell):active { transform: scale(.93); transition-duration: .05s; }
+
+header { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: start; flex: none; }
+.pill {
+  min-width: 108px; min-height: 46px; padding: 0 14px; border-radius: 99px; display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 800; background: #ffffffa6;
+}
+#level { text-transform: capitalize; }
+/* Kiki's paws hang a little over the top edge of the board, which sits right below the header. */
+#peek { position: relative; z-index: 2; min-width: 0; height: clamp(62px, calc(100dvh - 580px), 150px); container-type: size; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; }
+#kiki { position: relative; flex: none; width: min(100cqw, 100cqh * 480 / 542); aspect-ratio: 480 / 542; transform: translateY(4.1%); }
+#kiki img { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The two other pictures hold only the eyes; app.js shows them in turn to blink. */
+#kiki .half, #kiki .shut { opacity: 0; }
+#kiki[data-eyes="half"] .half, #kiki[data-eyes="shut"] .half, #kiki[data-eyes="shut"] .shut { opacity: 1; }
+
+#stage { flex: 1; min-height: 0; container-type: size; display: flex; justify-content: center; align-items: flex-start; }
+#frame { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1; }
+#board {
+  position: absolute; inset: 0; padding: 10px; border-radius: 24px; background: #2f9677;
+  box-shadow: inset 0 2px 0 #ffffff66, 0 6px 0 #216f57, 0 16px 24px #8a3a5533;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 7px repeat(3, minmax(0, 1fr)) 7px repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr)) 7px repeat(3, minmax(0, 1fr)) 7px repeat(3, minmax(0, 1fr));
+}
+/* Kiki's shadow where the paws rest. */
+#frame::after { content: ''; position: absolute; left: 50%; top: 1px; width: 104px; height: 11px; margin-left: -52px; border-radius: 50%; background: radial-gradient(closest-side, #00000066, transparent); z-index: 1; pointer-events: none; }
+/* Nine thick tiles with thin lines inside. */
+.cell {
+  background: #fff; color: var(--ink); font-size: 6.2cqmin; font-weight: 600; min-width: 0; min-height: 0; overflow: hidden;
+  border: 0 solid var(--line); border-right-width: 1px; border-bottom-width: 1px;
+}
+.cell.last { border-right-width: 0; }
+.cell.bottom { border-bottom: 4px solid #c4ece0; }
+.cell.top.first { border-top-left-radius: 10px; }
+.cell.top.last { border-top-right-radius: 10px; }
+.cell.bottom.first { border-bottom-left-radius: 10px; }
+.cell.bottom.last { border-bottom-right-radius: 10px; }
+.cell.given { color: var(--text); font-weight: 800; }
+.cell.peer { background: var(--peer); }
+.cell.same { background: var(--same); }
+.cell.selected { background: linear-gradient(#10897a, var(--ink)); color: #fff; border-radius: 8px; box-shadow: inset 0 2px 0 #ffffff55, 0 3px 6px #0004; }
+.cell.glow { animation: glow .7s ease-out both; animation-delay: var(--delay, 0s); }
+@keyframes glow { 40% { background: #7fd6c2; } }
+/* Not colour alone: a wrong digit is also struck through. */
+.cell.wrong { color: #c3121f; text-decoration: line-through; }
+.cell.wrong.selected { background: #fff; box-shadow: inset 0 0 0 3px var(--ink); }
+.notes {
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+  width: 100%; height: 100%; font-size: 2.7cqmin; line-height: 1; color: #5c4a52;
+}
+.selected .notes { color: #fff; }
+.notes span { align-self: center; }
+.notes .hit { background: var(--ink); color: #fff; font-weight: 700; }
+
+#message { flex: none; height: 26px; line-height: 26px; text-align: center; font-weight: 700; color: var(--ink); }
+#tools { display: grid; grid-template-columns: repeat(4, 1fr); flex: none; padding: 4px 8px; margin-bottom: 10px; border-radius: 99px; background: #ffffffa6; }
+#tools button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 48px; border-radius: 99px; background: none; font-size: 11px; font-weight: 700; }
+#tools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#tools button[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: inset 0 3px 6px #0005; }
+/* Two rows, 5 + 4; the second row is centred. */
+#pad { display: grid; grid-template-columns: repeat(10, 1fr); gap: 11px 9px; flex: none; padding-bottom: 5px; }
+#pad button {
+  grid-column: span 2; height: clamp(46px, 7.4dvh, 58px); border-radius: 19px; font-size: 27px; font-weight: 800; color: var(--ink);
+  background: linear-gradient(#fff, #eefaf6); box-shadow: inset 0 1px 0 #fff, 0 5px 0 var(--edge), 0 8px 14px var(--lift);
+}
+#pad button:nth-child(6) { grid-column: 2 / span 2; }
+#pad.noting button { background: var(--peer); box-shadow: inset 0 3px 6px #0a726840; transform: translateY(3px); font-size: 18px; }
+
+#win {
+  position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; text-align: center; overflow: hidden;
+  padding: calc(env(safe-area-inset-top) + 24px) 28px calc(env(safe-area-inset-bottom) + 24px);
+  background: radial-gradient(circle at 50% 46%, #fff 0, #ffffffb0 28%, transparent 62%), var(--bg);
+  animation: appear .35s ease-out both;
+}
+@keyframes appear { from { opacity: 0; } }
+#win h1 { font-size: clamp(36px, 12vw, 48px); font-weight: 900; letter-spacing: -1.5px; position: relative; }
+#win p { color: var(--ink); font-weight: 700; position: relative; }
+.hero { flex: 1; min-height: 0; width: 100%; object-fit: contain; margin: 18px 0; filter: drop-shadow(0 14px 16px #0003); }
+#again { flex: none; align-self: stretch; max-width: 420px; width: 100%; margin: 0 auto; min-height: 58px; border-radius: 99px; font-size: 18px; font-weight: 800; color: #fff; background: linear-gradient(#0f7d71, var(--ink)); box-shadow: inset 0 1px 0 #ffffff66, 0 5px 0 #075249, 0 12px 24px var(--lift); position: relative; }
+#confetti { position: absolute; inset: 0; pointer-events: none; }
+#confetti i { position: absolute; width: 9px; height: 14px; border-radius: 2px; transform: rotate(var(--turn)); animation: fall .7s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes fall { from { opacity: 0; transform: translateY(-60px) rotate(0deg); } }
+
+dialog { margin: auto auto 0; width: min(100%, 480px); max-width: 100%; border: 0; border-radius: 26px 26px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: #fff; color: var(--text); }
+dialog[open] { animation: up .28s cubic-bezier(.2, .9, .3, 1.1); }
+@keyframes up { from { transform: translateY(100%); } }
+dialog::backdrop { background: #3d1f2b59; }
+dialog button { display: block; width: 100%; min-height: 52px; margin-bottom: 8px; border-radius: 16px; font-size: 17px; font-weight: 700; background: linear-gradient(#fff, #eefaf6); color: var(--ink); box-shadow: inset 0 1px 0 #fff, 0 4px 0 var(--edge), 0 6px 12px var(--lift); margin-bottom: 12px; }
+dialog #cancel { background: none; box-shadow: none; color: var(--text); margin-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { *, ::backdrop { animation: none !important; transition: none !important; } }
