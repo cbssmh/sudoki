@@ -41,6 +41,7 @@
   <h1>purrfect!</h1>
   <p id="solvedlevel"></p>
   <img class="hero" src="cat.webp" alt="">
+  <div id="prize"></div>
   <button id="again">New game</button>
 </section>
 <dialog id="picker">
@@ -49,6 +50,7 @@
     <button value="easy">Easy</button>
     <button value="medium">Medium</button>
     <button value="hard">Hard</button>
+    <button value="cats" id="catscard"></button>
     <button value="" id="cancel">Cancel</button>
   </form>
 </dialog>
@@ -58,6 +60,13 @@
     <p></p>
     <button value="yes">New game</button>
     <button value="" class="cancel">Cancel</button>
+  </form>
+</dialog>
+<dialog id="album">
+  <div class="sheet-dim"></div>
+  <form method="dialog" class="sheet">
+    <div id="cats"></div>
+    <button value="" class="cancel">Close</button>
   </form>
 </dialog>
 <script src="sudoku.js"></script>

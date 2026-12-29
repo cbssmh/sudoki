@@ -1,4 +1,4 @@
-import os, subprocess, sys, tempfile, time
+import os, re, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = tempfile.mkdtemp()  # screenshots, for looking at by hand
@@ -44,6 +44,7 @@ try:
     # offline
     pg.evaluate("navigator.serviceWorker.ready.then(()=>1)"); pg.wait_for_timeout(1500)
     ctx.set_offline(True); srv.terminate(); srv.wait(); pg.reload(); pg.wait_for_selector('.cell'); assert st()==snap; ctx.set_offline(False)
+    srv = subprocess.Popen([sys.executable,'-m','http.server','8765','-d',ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     print('offline ok')
     # difficulty: cancel keeps, another level is created, going back resumes
     pg.locator('#level').tap(); pg.locator('#cancel').tap(); assert st()==snap
@@ -112,6 +113,28 @@ try:
     pg.wait_for_timeout(1000); pg.screenshot(path=SHOTS+'/win.png'); done=st()
     pg.reload(); pg.wait_for_selector('#win', state='visible'); assert st()==done
     pg.locator('#again').tap(); pg.locator('#cancel').tap(); assert pg.locator('#win').is_visible()
+    # one piece per solved puzzle, and solving is not counted twice after a reload
+    assert pg.evaluate("localStorage.getItem('sudoki-cats')")=='1' and pg.locator('#prize .collage b').count()==1
+    # the album shows what has been collected
+    pg.locator('#again').tap(); pg.locator('#catscard').tap(); pg.wait_for_timeout(700)
+    assert pg.locator('#album').evaluate('d => d.open') and pg.locator('#cats .collage b').count()==1; pg.screenshot(path=SHOTS+'/album.png')
+    pg.locator('#album .cancel').tap(); pg.wait_for_timeout(400); assert not pg.locator('#album').evaluate('d => d.open')
+    print('SHOTS', SHOTS)
+    # every cat picture must be in the offline cache
+    read = lambda f: open(os.path.join(ROOT, f)).read()
+    pictures = re.findall(r"src: '([^']+)'", read('app.js'))
+    assert pictures and all(f"'{f}'" in read('sw.js') for f in pictures), pictures
+    # broken stored numbers do not break the screens
+    for bad in ('999', '-5', 'abc', '2.7'):
+        pg.evaluate("v => localStorage.setItem('sudoki-cats', v)", bad); pg.reload(); pg.wait_for_selector('#win', state='visible')
+        pg.locator('#again').tap(); pg.wait_for_timeout(400); pg.locator('#catscard').tap(); pg.wait_for_timeout(700)
+        assert pg.locator('#album').evaluate('d => d.open'); pg.locator('#album .cancel').tap(); pg.wait_for_timeout(400)
+    # the finished screen with a full picture fits on a small phone
+    pg.evaluate("() => { const s = JSON.parse(localStorage.getItem('sudoku-v2')); s.games[s.current].piece = 9; localStorage.setItem('sudoku-v2', JSON.stringify(s)) }")
+    pg.set_viewport_size({'width':320,'height':568}); pg.reload(); pg.wait_for_selector('#win', state='visible'); pg.wait_for_timeout(1200)
+    fit = pg.evaluate("() => { const r = s => document.querySelector(s).getBoundingClientRect(); return [r('#solvedlevel').bottom, r('#prize .collage').top, r('#prize figure').bottom, r('#again').top, r('#again').bottom, r('#prize .collage').width] }")
+    assert fit[0] <= fit[1] and fit[2] <= fit[3] and fit[4] <= 568 and fit[5] > 150, fit
+    pg.set_viewport_size({'width':390,'height':750})
     # layout: nothing off screen on small and large phones
     for w,hh in ((320,568),(375,667),(393,659),(393,759),(430,850),(1280,800)):
         pg.set_viewport_size({'width':w,'height':hh}); pg.wait_for_timeout(1000)

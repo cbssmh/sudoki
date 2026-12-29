@@ -1,6 +1,6 @@
 # Sudoki
 
-An ad-free sudoku that works offline: open, play, leave. No account, timer or ranking. Each level keeps its own unfinished puzzle.
+An ad-free sudoku that works offline: open, play, leave. No account, timer or ranking. Each level keeps its own unfinished puzzle. Every solved puzzle uncovers one piece of a cat picture, kept on the device.
 
 **Play:** https://cbssmh.github.io/sudoki/
 On iPhone: Safari → Share → Add to Home Screen (keep "Open as Web App" on).
@@ -21,7 +21,7 @@ Plain HTML, CSS and JavaScript with no dependencies or build step.
 
 - `sudoku.js` — generator and grader
 - `app.js` — game state and screen
-- `sw.js` — offline cache. Bump `CACHE` on every deploy, or installed apps keep the old version.
+- `sw.js` — offline cache. A new cat picture goes into `PICTURES` in `app.js` (at the end) and into `FILES` here. Bump `CACHE` on every deploy, or installed apps keep the old version.
 
 ## Tests
 

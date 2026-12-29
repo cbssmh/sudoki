@@ -48,6 +48,66 @@
 
   const solved = () => game.values.every((v, c) => v === game.solution[c]);
 
+  // Cat pictures, collected one ninth per solved puzzle. Add new ones at the end.
+  const PICTURES = [
+    { src: 'cat.webp', note: '' },
+    { src: 'cat-glasses.webp', note: '' },
+  ];
+  const ORDER = [4, 0, 8, 2, 6, 1, 5, 7, 3]; // which tile opens next
+  const CATS_KEY = 'sudoki-cats';
+  let pieces = 0;
+  try { pieces = Number(localStorage.getItem(CATS_KEY)) || 0; } catch (e) {}
+  pieces = Math.max(0, Math.min(Math.floor(pieces), PICTURES.length * 9));
+  function award() {
+    if (game.awarded) return;
+    game.awarded = true;
+    if (pieces >= PICTURES.length * 9) return save();
+    game.piece = ++pieces;
+    try { localStorage.setItem(CATS_KEY, pieces); } catch (e) {}
+    save();
+  }
+  function collage(picture, shown, fresh) {
+    const board = document.createElement('span'); // a span, so that it may also sit inside a button
+    board.className = 'collage';
+    board.setAttribute('role', 'img');
+    board.setAttribute('aria-label', `cat picture, ${shown} of 9 pieces`);
+    for (let i = 0; i < 9; i++) {
+      const tile = document.createElement('i');
+      const turn = ORDER.indexOf(i);
+      if (turn < shown) {
+        const part = document.createElement('b');
+        part.style.cssText = `left:${-(i % 3) * 100}%;top:${-Math.floor(i / 3) * 100}%;background-image:url(${picture.src})`;
+        tile.append(part);
+        if (turn === fresh) tile.className = 'fresh';
+      }
+      board.append(tile);
+    }
+    const box = document.createElement('figure');
+    box.append(board);
+    const caption = shown < 9 ? `${shown} / 9` : picture.note;
+    if (caption) {
+      const text = document.createElement('figcaption');
+      text.textContent = caption;
+      if (shown === 9) text.className = 'note';
+      box.append(text);
+    }
+    return box;
+  }
+  // The card in the level popup shows the picture being collected now.
+  function fillCard() {
+    const n = Math.max(0, Math.min(PICTURES.length - 1, Math.floor(pieces / 9))), shown = Math.min(9, pieces - n * 9);
+    const title = document.createElement('span'), count = document.createElement('small');
+    title.textContent = 'My cats';
+    count.textContent = `${shown} / 9`;
+    title.append(count);
+    $('catscard').replaceChildren(collage(PICTURES[n], shown).querySelector('.collage'), title);
+    $('catscard').setAttribute('aria-label', `My cats, ${shown} of 9 pieces`);
+  }
+  function showAlbum() {
+    $('cats').replaceChildren(...PICTURES.map((picture, n) => collage(picture, Math.max(0, Math.min(9, pieces - n * 9)))));
+    $('album').showModal();
+  }
+
   // Applies changes [cell, value, noteMask] as one undoable step.
   function apply(changes) {
     const before = changes.map(([c]) => [c, game.values[c], game.notes[c]]);
@@ -61,7 +121,7 @@
     render();
     celebrate(changes[0][0]);
     // Let the ripple finish before the full-screen view comes up.
-    if (solved()) winTimer = setTimeout(showWin, 1400);
+    if (solved()) { award(); winTimer = setTimeout(showWin, 1400); }
   }
 
   // Kiki's looks for the finished screen; one is picked at random each time.
@@ -69,7 +129,14 @@
   let winTimer = 0;
   function showWin() {
     $('solvedlevel').textContent = game.level[0].toUpperCase() + game.level.slice(1) + ' solved';
-    document.querySelector('.hero').src = heroes[Math.floor(Math.random() * heroes.length)];
+    // The puzzle that filled a piece shows its picture; once every picture is complete, the big cat is back.
+    const hero = document.querySelector('.hero'), prize = $('prize');
+    const piece = game.piece, fresh = piece && (piece - 1) % 9;
+    const collecting = piece > 0 && piece <= PICTURES.length * 9;
+    prize.hidden = !collecting;
+    hero.hidden = collecting;
+    if (collecting) prize.replaceChildren(collage(PICTURES[Math.floor((piece - 1) / 9)], fresh + 1, fresh));
+    else hero.src = heroes[Math.floor(Math.random() * heroes.length)];
     $('win').hidden = false;
     document.querySelector('main').inert = true;
     $('again').focus({ preventScroll: true });
@@ -219,7 +286,7 @@
   $('check').onclick = check;
 
   const picker = $('picker');
-  $('level').onclick = $('again').onclick = () => { picker.returnValue = ''; picker.showModal(); };
+  $('level').onclick = $('again').onclick = () => { picker.returnValue = ''; fillCard(); picker.showModal(); };
   const confirmNew = $('confirm');
   $('new').onclick = () => {
     const name = game.level[0].toUpperCase() + game.level.slice(1);
@@ -239,7 +306,7 @@
     }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
   }
   // Every way out goes through dismiss: a button, Escape, or a tap outside the sheet.
-  for (const dialog of [picker, confirmNew]) {
+  for (const dialog of [picker, confirmNew, $('album')]) {
     dialog.addEventListener('click', e => {
       const button = e.target.closest('button');
       if (button) { e.preventDefault(); dismiss(dialog, button.value); }
@@ -256,11 +323,15 @@
       `background:${colours[k % colours.length]};--turn:${k * 37}deg;animation-delay:${(k % 9) * 0.04}s`;
     $('confetti').appendChild(piece);
   }
-  picker.addEventListener('close', () => { if (picker.returnValue) pick(picker.returnValue); });
+  picker.addEventListener('close', () => {
+    const value = picker.returnValue;
+    if (value === 'cats') showAlbum();
+    else if (value) pick(value);
+  });
 
   // Physical keyboard, for playing on a computer.
   document.addEventListener('keydown', e => {
-    if (picker.open || confirmNew.open || e.metaKey || e.ctrlKey) return;
+    if (picker.open || confirmNew.open || $('album').open || e.metaKey || e.ctrlKey) return;
     if (e.key >= '1' && e.key <= '9') input(Number(e.key));
     else if (e.key === 'Backspace' || e.key === 'Delete') erase();
   });
