@@ -4,6 +4,7 @@ const PREFIX = 'sudoku-';
 const CACHE = PREFIX + 'v14';
 const FILES = ['./', 'index.html', 'style.css', 'sudoku.js', 'app.js', 'manifest.webmanifest',
   'cat.webp', 'cat-glasses.webp', 'peek.webp', 'peek-half.webp', 'peek-shut.webp',
+  'cat-christmas.webp', 'cat-newyear.webp', 'cat-spring.webp',
   'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   // 'reload' skips the browser's HTTP cache, so old and new files are never mixed.

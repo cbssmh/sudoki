@@ -50,8 +50,9 @@
 
   // Cat pictures, collected one ninth per solved puzzle. Add new ones at the end.
   const PICTURES = [
-    { src: 'cat.webp', note: '' },
-    { src: 'cat-glasses.webp', note: '' },
+    { src: 'cat-christmas.webp', note: '' },
+    { src: 'cat-newyear.webp', note: '' },
+    { src: 'cat-spring.webp', note: '' },
   ];
   const ORDER = [4, 0, 8, 2, 6, 1, 5, 7, 3]; // which tile opens next
   const CATS_KEY = 'sudoki-cats';
