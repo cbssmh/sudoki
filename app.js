@@ -321,7 +321,7 @@
     const piece = document.createElement('i');
     const angle = k / 46 * 2 * Math.PI, far = 26 + (k * 47) % 28;
     piece.style.cssText = `left:${50 + Math.cos(angle) * far}%;top:${44 + Math.sin(angle) * far}%;` +
-      `background:${colours[k % colours.length]};--turn:${k * 37}deg;animation-delay:${(k % 9) * 0.04}s`;
+      `background:${colours[k % colours.length]};--turn:${k * 37}deg;animation-delay:${0.75 + (k % 3) * 0.07}s`;
     $('confetti').appendChild(piece);
   }
   picker.addEventListener('close', () => {

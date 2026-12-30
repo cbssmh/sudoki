@@ -21,6 +21,7 @@ An ad-free, offline-first sudoku PWA. Live at https://cbssmh.github.io/sudoki/
 | Visual design | Lavender → pink and mint → layered depth | Matches the 2.5D artwork of Kiki, the cat |
 | Saved games | One unfinished puzzle per level | Switching level loses nothing; no extra tools or database |
 | Something that builds up | Each solved puzzle uncovers one of nine pieces of a cat picture, listed under My cats | No server, dates or streaks, so skipping days loses nothing |
+| Plain cat portraits, one accessory each; confetti fades after the new piece lands | Busy scenes looked dated, and confetti that stayed on screen covered the title and the picture | A calm finished screen that still celebrates |
 | Completion feedback | A short mint ripple, then back to white; a tick on a finished digit's key | Visible but restrained, and the selection colours stay readable |
 
 ## Troubleshooting

@@ -111,6 +111,8 @@ try:
     assert pg.locator('.cell.glow').count()==81; pg.screenshot(path=SHOTS+'/done.png')
     pg.wait_for_selector('#win', state='visible'); assert pg.locator('#win h1').inner_text()=='purrfect!' and pg.locator('#solvedlevel').inner_text()=='Hard solved'
     pg.wait_for_timeout(1000); pg.screenshot(path=SHOTS+'/win.png'); done=st()
+    pg.wait_for_timeout(1200)  # the confetti is gone, not left lying over the screen
+    assert pg.evaluate("[...document.querySelectorAll('#confetti i')].every(i => getComputedStyle(i).opacity === '0')")
     pg.reload(); pg.wait_for_selector('#win', state='visible'); assert st()==done
     pg.locator('#again').tap(); pg.locator('#cancel').tap(); assert pg.locator('#win').is_visible()
     # one piece per solved puzzle, and solving is not counted twice after a reload
