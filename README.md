@@ -2,6 +2,12 @@
 
 An ad-free sudoku that works offline: open, play, leave. No account, timer or ranking. Each level keeps its own unfinished puzzle. Every solved puzzle uncovers one piece of a cat picture, kept on the device.
 
+<p align="center">
+  <img src="docs/play.png" width="30%" alt="A puzzle in progress, with Kiki the cat peeking over the board">
+  <img src="docs/win.png" width="30%" alt="The finished screen, showing seven of nine pieces of a cat picture">
+  <img src="docs/cats.png" width="30%" alt="My cats: two complete pictures and one still being collected">
+</p>
+
 **Play:** https://cbssmh.github.io/sudoki/
 On iPhone: Safari → Share → Add to Home Screen (keep "Open as Web App" on).
 
